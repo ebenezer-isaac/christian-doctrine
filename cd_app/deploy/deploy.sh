@@ -4,6 +4,7 @@
 #   ./deploy/deploy.sh all       build web + ship + build/run api+web + route + purge cache + verify
 #   ./deploy/deploy.sh web       rebuild + redeploy the web (flutter build, ship, rebuild image, purge)
 #   ./deploy/deploy.sh api       ship backend + rebuild/restart the api
+#   ./deploy/deploy.sh sleeper   ship + restart the helper that sleeps the backend when idle
 #   ./deploy/deploy.sh route     add the Cloudflare tunnel route + DNS (idempotent)
 #   ./deploy/deploy.sh purge     purge the Cloudflare cache for the app assets
 #   ./deploy/deploy.sh verify    check the live site + api health
@@ -40,13 +41,23 @@ ship() {
       | ssh -o BatchMode=yes "$VPS_HOST" "mkdir -p $REMOTE_DIR && tar xzf - -C $REMOTE_DIR" )
 }
 
+wake() {  # compose cannot update frozen containers
+  ssh -o BatchMode=yes "$VPS_HOST" "curl -s --max-time 60 --unix-socket $REMOTE_DIR/deploy/sleep/wake.sock http://wake/ || true"
+}
+
 up() {  # optional service arg; web is always --no-cache to defeat layer caching
   local svc="${1:-}"
   log "compose up ${svc:-all}"
+  wake
   if [ "$svc" = "web" ] || [ -z "$svc" ]; then
     ssh -o BatchMode=yes "$VPS_HOST" "cd $REMOTE_DIR && docker compose build --no-cache web"
   fi
   ssh -o BatchMode=yes "$VPS_HOST" "cd $REMOTE_DIR && docker compose up -d --build $svc"
+}
+
+sleeper() {  # the helper that sleeps the backend when idle and wakes it on request
+  log "sleep helper"
+  ssh -o BatchMode=yes "$VPS_HOST" "systemctl --user enable \$HOME/$REMOTE_DIR/deploy/sleep/cd-sleep.service 2>&1; systemctl --user daemon-reload; systemctl --user restart cd-sleep"
 }
 
 route() {
@@ -82,6 +93,7 @@ engine_up() {  # bring up the two stacks + cd_mcp (reuses migrated volumes)
 }
 engine_deploy() {  # ship cd_mcp source + rebuild the cd-mcp image
   log "engine deploy (cd_mcp)"
+  wake
   ( cd "$APP_DIR/.." && tar czf - --exclude=__pycache__ --exclude='*.pyc' cd_mcp \
       | ssh -o BatchMode=yes "$VPS_HOST" "tar xzf - -C live/christian-doctrine-engine \
         && cd live/christian-doctrine-engine \
@@ -89,9 +101,10 @@ engine_deploy() {  # ship cd_mcp source + rebuild the cd-mcp image
 }
 
 case "${1:-all}" in
-  all)    build_web; ship; up ""; route; purge; verify ;;
+  all)    build_web; ship; up ""; sleeper; route; purge; verify ;;
   web)    build_web; ship; up web; purge; verify ;;
   api)    ship; up api; logs ;;
+  sleeper) ship; sleeper ;;
   route)  route ;;
   purge)  purge ;;
   verify) verify ;;
@@ -99,6 +112,6 @@ case "${1:-all}" in
   ps)     ps_ ;;
   engine-up) engine_up ;;
   engine) engine_deploy ;;
-  *) echo "usage: deploy.sh {all|web|api|route|purge|verify|logs|ps|engine|engine-up}"; exit 2 ;;
+  *) echo "usage: deploy.sh {all|web|api|sleeper|route|purge|verify|logs|ps|engine|engine-up}"; exit 2 ;;
 esac
 log "done"

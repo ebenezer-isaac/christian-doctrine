@@ -3,9 +3,14 @@ name: brethren-cultural
 services:
   cultural-neo4j:
     restart: unless-stopped
+    # Neo4j refuses to start unless heap + pagecache fit well inside mem_limit.
+    mem_limit: 512m
+    memswap_limit: 4g
     environment:
-      NEO4J_server_memory_heap_initial__size: 512m
-      NEO4J_server_memory_heap_max__size: 1G
-      NEO4J_server_memory_pagecache_size: 1G
+      NEO4J_server_memory_heap_initial__size: 384m
+      NEO4J_server_memory_heap_max__size: 384m
+      NEO4J_server_memory_pagecache_size: 128m
   cultural-qdrant:
     restart: unless-stopped
+    mem_limit: 256m
+    memswap_limit: 1g

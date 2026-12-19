@@ -1,0 +1,11 @@
+[Unit]
+Description=Christian Doctrine: sleep when idle, wake on request
+
+[Service]
+ExecStart=/usr/bin/python3 %h/live/christian-doctrine/deploy/sleep/cd_sleep.py
+Restart=always
+RestartSec=5
+TimeoutStopSec=120
+
+[Install]
+WantedBy=default.target

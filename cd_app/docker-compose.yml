@@ -15,6 +15,9 @@ services:
     image: christian-doctrine-api:latest
     container_name: christian-doctrine-api
     restart: unless-stopped
+    # Every backend container needs a cap: the sleep helper restores it on wake.
+    mem_limit: 2g
+    memswap_limit: 6g
     env_file: .env
     environment:
       - HOME=/home/app
@@ -37,6 +40,9 @@ services:
     image: christian-doctrine-web:latest
     container_name: christian-doctrine-web
     restart: unless-stopped
+    volumes:
+      # wake.sock of the sleep helper
+      - ./deploy/sleep:/run/sleep:ro
     depends_on:
       - api
     networks:
@@ -47,6 +53,8 @@ services:
     image: mongo:7
     container_name: christian-doctrine-mongodb
     restart: unless-stopped
+    mem_limit: 512m
+    memswap_limit: 2g
     # Root login and the app user password; see mongo.env.example.
     env_file: mongo.env
     # Small data set: cap the WiredTiger cache instead of half the host RAM.

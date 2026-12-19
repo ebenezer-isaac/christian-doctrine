@@ -11,6 +11,8 @@ services:
     image: cd-mcp:latest
     container_name: cd-mcp
     restart: unless-stopped
+    mem_limit: 1g
+    memswap_limit: 4g
     env_file: engine.env
     extra_hosts:
       - "host.docker.internal:host-gateway"

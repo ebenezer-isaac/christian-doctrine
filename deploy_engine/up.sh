@@ -8,6 +8,9 @@ cd "$(dirname "$0")/.."
 # Export Neo4j creds so compose interpolates them regardless of .env discovery.
 set -a; [ -f .env ] && . ./.env; set +a
 
+# Compose cannot update frozen containers: wake them first (cd_app/deploy/sleep).
+curl -s --max-time 60 --unix-socket ../christian-doctrine/deploy/sleep/wake.sock http://wake/ || true
+
 echo "== lexical stack =="
 docker compose -f docker/lexical/docker-compose.yml -f docker/lexical/docker-compose.vps.yml up -d
 echo "== cultural stack =="
